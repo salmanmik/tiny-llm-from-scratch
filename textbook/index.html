@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Build a Tiny LLM From Scratch — The Textbook</title>
+<style>
+  :root{
+    --ink:#1a1d24; --muted:#5b6473; --line:#e7e9ee; --bg:#ffffff;
+    --paper:#fbfbfa; --accent:#c8102e; --accent2:#0b5fff; --gold:#b8860b;
+    --code-bg:#0f1117; --code-ink:#e6e8ee;
+    --maxw:760px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:Georgia,"Times New Roman",serif; font-size:18px; line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  .sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;}
+
+  /* layout */
+  .wrap{display:flex; max-width:1180px; margin:0 auto;}
+  nav.toc{
+    width:280px; flex:0 0 280px; padding:34px 22px; border-right:1px solid var(--line);
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    font-size:13.5px; background:var(--bg);
+  }
+  nav.toc .brand{font-weight:800; font-size:15px; letter-spacing:.02em; margin-bottom:4px;}
+  nav.toc .brand small{display:block; color:var(--muted); font-weight:600; font-size:11px; letter-spacing:.14em; text-transform:uppercase; margin-top:6px;}
+  nav.toc a{display:block; color:var(--muted); text-decoration:none; padding:5px 0 5px 12px; border-left:2px solid transparent; line-height:1.4;}
+  nav.toc a:hover{color:var(--ink);}
+  nav.toc a.part{margin-top:18px; color:var(--ink); font-weight:700; border-left:none; padding-left:0; font-size:11px; letter-spacing:.12em; text-transform:uppercase;}
+  main{flex:1 1 auto; padding:0 6vw 120px; min-width:0; background:var(--paper);}
+
+  .content{max-width:var(--maxw); margin:0 auto;}
+
+  /* cover */
+  header.cover{max-width:var(--maxw); margin:0 auto; padding:90px 0 40px; border-bottom:3px double var(--line);}
+  header.cover .kicker{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.22em; text-transform:uppercase; font-size:12px; color:var(--accent); font-weight:700;}
+  header.cover h1{font-size:50px; line-height:1.08; margin:18px 0 10px; letter-spacing:-.015em;}
+  header.cover .sub{font-size:21px; color:var(--muted); font-style:italic;}
+  header.cover .byline{font-family:-apple-system,sans-serif; font-size:13px; color:var(--muted); margin-top:28px; letter-spacing:.03em;}
+
+  h2.part-head{font-family:-apple-system,sans-serif; font-size:13px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); border:none; margin:80px 0 0; font-weight:800;}
+  h2{font-size:31px; line-height:1.2; margin:14px 0 18px; letter-spacing:-.01em; padding-bottom:0; border:none;}
+  h3{font-family:-apple-system,sans-serif; font-size:20px; margin:38px 0 10px; letter-spacing:-.01em;}
+  p{margin:0 0 18px;}
+  a{color:var(--accent2);}
+  .lead{font-size:21px; line-height:1.6; color:#2b2f38;}
+  strong{color:#000;}
+  hr{border:none; border-top:1px solid var(--line); margin:48px 0;}
+  ul,ol{padding-left:26px;} li{margin:7px 0;}
+
+  /* drop cap on chapter openers */
+  .dropcap::first-letter{float:left; font-size:64px; line-height:.78; padding:6px 10px 0 0; color:var(--accent); font-weight:700;}
+
+  /* callouts */
+  .box{border-radius:10px; padding:18px 22px; margin:26px 0; font-size:16.5px; line-height:1.6;}
+  .box .tag{display:block; font-family:-apple-system,sans-serif; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; margin-bottom:7px;}
+  .box.intuition{background:#eef4ff; border-left:4px solid var(--accent2);} .box.intuition .tag{color:var(--accent2);}
+  .box.analogy{background:#fff7e6; border-left:4px solid var(--gold);} .box.analogy .tag{color:#9a6b00;}
+  .box.key{background:#fdeef0; border-left:4px solid var(--accent);} .box.key .tag{color:var(--accent);}
+  .box.try{background:#edf9f0; border-left:4px solid #1a9c52;} .box.try .tag{color:#157a40;}
+  .box.math{background:#f4f4f6; border-left:4px solid #6b7280;} .box.math .tag{color:#4b5563;}
+  .box.jargon{background:#f6f1fb; border-left:4px solid #7c4dff;} .box.jargon .tag{color:#5e2bd6;}
+  .box p:last-child{margin-bottom:0;}
+
+  /* code */
+  pre{background:var(--code-bg); color:var(--code-ink); border-radius:10px; padding:18px 20px; overflow-x:auto; font-size:13.5px; line-height:1.55; margin:22px 0;
+      font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;}
+  pre .c{color:#7e8aa0;} pre .k{color:#ff9d6c;} pre .s{color:#9cdca0;} pre .o{color:#e6e8ee;}
+  code.inl{background:#eceef2; color:#b3093a; padding:1px 6px; border-radius:5px; font-size:14px; font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;}
+  .filetag{font-family:-apple-system,sans-serif; font-size:11px; font-weight:700; letter-spacing:.08em; color:#9cdca0; background:#0f1117; border-radius:8px 8px 0 0; padding:8px 14px; margin:22px 0 -22px; display:inline-block; text-transform:uppercase;}
+  .out{background:#11131a; color:#cfd3dc; border-radius:0 0 10px 10px; border-top:1px solid #262a36;}
+
+  /* figures */
+  figure{margin:34px 0; text-align:center;}
+  figure svg{max-width:100%; height:auto;}
+  figure img{max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; background:#fff; padding:10px;}
+  figcaption{font-family:-apple-system,sans-serif; font-size:13px; color:var(--muted); margin-top:12px; line-height:1.5;}
+  figcaption b{color:var(--ink);}
+  .imgfallback{display:none; padding:28px; border:1px dashed var(--line); border-radius:8px; color:var(--muted); font-family:-apple-system,sans-serif; font-size:14px;}
+
+  /* tables */
+  table{border-collapse:collapse; width:100%; margin:26px 0; font-size:15px; font-family:-apple-system,sans-serif;}
+  th,td{border:1px solid var(--line); padding:10px 12px; text-align:left; vertical-align:top;}
+  th{background:#f3f4f7; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted);}
+
+  .pill{display:inline-block; font-family:-apple-system,sans-serif; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#fff; background:var(--accent); padding:3px 10px; border-radius:20px;}
+  .stepnum{font-family:-apple-system,sans-serif; color:var(--accent); font-weight:800; letter-spacing:.16em; font-size:13px; text-transform:uppercase;}
+
+  footer{max-width:var(--maxw); margin:60px auto 0; padding-top:26px; border-top:3px double var(--line); font-family:-apple-system,sans-serif; font-size:13px; color:var(--muted);}
+
+  @media (max-width:900px){
+    nav.toc{display:none;}
+    header.cover h1{font-size:36px;}
+    main{padding:0 24px 80px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ============ SIDEBAR TABLE OF CONTENTS ============ -->
+<nav class="toc">
+  <div class="brand">Build a Tiny LLM<small>From Scratch · Textbook</small></div>
+  <a href="#welcome" class="part">Front Matter</a>
+  <a href="#welcome">How to read this book</a>
+  <a href="#bigpicture">The 60-second big picture</a>
+  <a href="#part1" class="part">I · From Text to Numbers</a>
+  <a href="#ch1">1. What an LLM really is</a>
+  <a href="#ch2">2. The math you actually need</a>
+  <a href="#ch3">3. Tokenization</a>
+  <a href="#ch4">4. Embeddings &amp; meaning</a>
+  <a href="#part2" class="part">II · Predicting the Next Word</a>
+  <a href="#ch5">5. Parameters &amp; learning</a>
+  <a href="#ch6">6. Logits &amp; softmax</a>
+  <a href="#part3" class="part">III · Attention</a>
+  <a href="#ch7">7. Why context matters</a>
+  <a href="#ch8">8. Query, Key, Value</a>
+  <a href="#ch9">9. Multi-head &amp; position</a>
+  <a href="#part4" class="part">IV · The Transformer</a>
+  <a href="#ch10">10. The transformer block</a>
+  <a href="#ch11">11. The whole tiny GPT</a>
+  <a href="#ch12">12. Teaching it to learn</a>
+  <a href="#part5" class="part">V · What Comes Next</a>
+  <a href="#ch13">13. Training, scaled up</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#sources">Sources &amp; figures</a>
+</nav>
+
+<main>
+<!-- ============ COVER ============ -->
+<header class="cover">
+  <div class="kicker">A Hands-On Course · No Math or ML Background Required</div>
+  <h1>Build a Tiny LLM<br>From Scratch</h1>
+  <div class="sub">Understand how ChatGPT works by building a miniature one yourself — one small, runnable step at a time.</div>
+  <div class="byline">A learning companion · Pairs with the seven Python files in <code class="inl">code/</code> · Read a chapter, then run its file.</div>
+</header>
+
+<div class="content">
+
+<!-- ============ WELCOME ============ -->
+<h2 class="part-head" id="welcome">Front Matter</h2>
+<h2>How to read this book</h2>
+<p class="lead">Large language models look like magic. They are not. They are a stack of
+surprisingly simple ideas, repeated at enormous scale. This book takes those
+ideas apart and rebuilds them with you — in code small enough to read in one
+sitting and run on any laptop.</p>
+
+<p>Every chapter follows the same rhythm, on purpose:</p>
+<ol>
+  <li><strong>The intuition</strong> — the idea in plain English, with a real-world analogy.</li>
+  <li><strong>The picture</strong> — a diagram so you can <em>see</em> what's happening.</li>
+  <li><strong>The code</strong> — a short, heavily-commented Python file you actually run.</li>
+  <li><strong>What you saw</strong> — the real output, explained line by line.</li>
+</ol>
+
+<div class="box intuition">
+  <span class="tag">How to use the code</span>
+  <p>Each chapter names one file in the <code class="inl">code/</code> folder. After reading
+  the chapter, open your terminal and run it. You do <em>not</em> need to understand
+  every line — run it, read the output, then re-read the code with the chapter beside you.</p>
+  <pre style="margin:12px 0 0;"><span class="c"># one-time setup</span>
+pip3 install -r requirements.txt
+<span class="c"># then, for any chapter:</span>
+cd code
+python3 step3_bigram_train.py</pre>
+</div>
+
+<div class="box jargon">
+  <span class="tag">A promise about jargon</span>
+  <p>Machine learning is buried in intimidating words: <em>tokens, embeddings, logits,
+  softmax, attention, gradients.</em> Every one of them is a simple idea wearing a fancy
+  coat. Whenever a new term appears, you'll see a purple <strong>Jargon decoded</strong> box
+  that translates it into everyday language. There is also a full <a href="#glossary">Glossary</a> at the back.</p>
+</div>
+
+<!-- ============ BIG PICTURE ============ -->
+<h2 id="bigpicture">The 60-second big picture</h2>
+<p>Before any detail, hold this one sentence in your head. Everything else in the
+book is just a zoom-in on part of it:</p>
+
+<div class="box key">
+  <span class="tag">The whole idea</span>
+  <p style="font-size:19px;">An LLM is a machine that reads the words so far and predicts the next word.
+  Do that over and over — each new word fed back in — and you get sentences,
+  essays, code, and conversations.</p>
+</div>
+
+<p>That's it. ChatGPT is "predict the next word," run again and again at
+breathtaking scale. The diagram below is the entire pipeline we will build.
+Each box is one or two chapters of this book.</p>
+
+<figure>
+<svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif">
+  <defs>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 z" fill="#5b6473"/>
+    </marker>
+  </defs>
+  <!-- boxes -->
+  <g font-size="12.5">
+    <rect x="8"  y="74" width="96" height="52" rx="9" fill="#eef4ff" stroke="#0b5fff"/>
+    <text x="56" y="96" text-anchor="middle" font-weight="700">"the cat"</text>
+    <text x="56" y="114" text-anchor="middle" fill="#5b6473" font-size="11">your text</text>
+
+    <rect x="140" y="74" width="104" height="52" rx="9" fill="#fff7e6" stroke="#b8860b"/>
+    <text x="192" y="94" text-anchor="middle" font-weight="700">Tokenize</text>
+    <text x="192" y="112" text-anchor="middle" fill="#5b6473" font-size="11">→ numbers</text>
+
+    <rect x="280" y="74" width="120" height="52" rx="9" fill="#fdeef0" stroke="#c8102e"/>
+    <text x="340" y="94" text-anchor="middle" font-weight="700">Embed + Attention</text>
+    <text x="340" y="112" text-anchor="middle" fill="#5b6473" font-size="11">→ understand</text>
+
+    <rect x="436" y="74" width="116" height="52" rx="9" fill="#edf9f0" stroke="#1a9c52"/>
+    <text x="494" y="94" text-anchor="middle" font-weight="700">Predict</text>
+    <text x="494" y="112" text-anchor="middle" fill="#5b6473" font-size="11">prob. of each word</text>
+
+    <rect x="588" y="74" width="120" height="52" rx="9" fill="#eef4ff" stroke="#0b5fff"/>
+    <text x="648" y="96" text-anchor="middle" font-weight="700">"sat"</text>
+    <text x="648" y="114" text-anchor="middle" fill="#5b6473" font-size="11">next word</text>
+  </g>
+  <!-- arrows -->
+  <g stroke="#5b6473" stroke-width="1.6" marker-end="url(#arr)">
+    <line x1="106" y1="100" x2="136" y2="100"/>
+    <line x1="246" y1="100" x2="276" y2="100"/>
+    <line x1="402" y1="100" x2="432" y2="100"/>
+    <line x1="554" y1="100" x2="584" y2="100"/>
+  </g>
+  <!-- feedback loop -->
+  <path d="M648 126 C648 175, 56 175, 56 130" fill="none" stroke="#c8102e" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+  <text x="352" y="170" text-anchor="middle" fill="#c8102e" font-size="11.5" font-style="italic">feed the new word back in and repeat — this is how whole paragraphs appear</text>
+</svg>
+<figcaption><b>Figure 0.</b> The complete pipeline of every LLM. We build it left to right across this book, then close the red loop to generate text.</figcaption>
+</figure>
+
+<hr>
+
+<!-- =================== PART I =================== -->
+<h2 class="part-head" id="part1">Part I · From Text to Numbers</h2>
+
+<!-- CH1 -->
+<h2 id="ch1">Chapter 1 · What a language model really is</h2>
+<p class="dropcap">Imagine your phone's keyboard suggesting the next word as you type.
+You write "I'll be there in five," and it offers "minutes." That tiny prediction
+is a language model. A large language model is the same trick — predict the next
+word — but trained on a sizeable fraction of everything humanity has written, with
+a far richer sense of context. There is no database of answers inside it, no little
+person looking things up. There is only a very, very good next-word predictor.</p>
+
+<div class="box analogy">
+  <span class="tag">Analogy · Autocomplete with a university education</span>
+  <p>Your keyboard's autocomplete remembers which words tend to follow which. An LLM
+  does the same, but instead of memorizing pairs it has learned deep patterns:
+  grammar, facts, tone, reasoning steps, the shape of a joke. Ask it to continue
+  "The capital of France is" and the single most likely next word is "Paris" — not
+  because it looked it up, but because in everything it read, that's what came next.</p>
+</div>
+
+<p>Why does "just predict the next word" produce something that can write code and
+explain physics? Because to predict the next word <em>well</em>, across millions of
+different contexts, the model is forced to learn how the world is described in
+language. Good prediction <em>requires</em> understanding. That is the whole bet of
+modern AI, and it worked.</p>
+
+<div class="box key">
+  <span class="tag">Key idea</span>
+  <p>An LLM is a next-word predictor. Intelligence is what emerges when you get
+  extremely good at that one task across a huge variety of text.</p>
+</div>
+
+<!-- CH2 -->
+<h2 id="ch2">Chapter 2 · The only math you actually need</h2>
+<p class="dropcap">Here is the good news: you need three small ideas from math, and
+you already use all three in daily life. We will never ask you to do the math by
+hand — the computer does it. You only need the <em>intuition</em>.</p>
+
+<h3>1. A vector is just a list of numbers</h3>
+<p>A vector is a row of numbers, like <code class="inl">[0.9, 0.1, 0.8]</code>. Think of it
+as a set of dials, each measuring one quality. A smoothie might be
+<code class="inl">[sweetness, sourness, thickness]</code> = <code class="inl">[0.9, 0.2, 0.7]</code>.
+In an LLM, every word becomes a vector — a list of dials describing its meaning.</p>
+
+<h3>2. A matrix is a grid of numbers</h3>
+<p>Stack several vectors and you get a matrix — a table. Five words, each a list of
+eight numbers, is a 5×8 matrix. That's all a matrix is: a spreadsheet of numbers.</p>
+
+<h3>3. The dot product measures agreement</h3>
+<p>Multiply two vectors element-by-element and add it all up — that single number is
+the <strong>dot product</strong>. It is large when two vectors point the same way and
+small (or negative) when they don't. It is, quite literally, a similarity meter.
+Attention (Part III) is built almost entirely from this one operation.</p>
+
+<figure>
+<svg viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="13">
+  <text x="340" y="22" text-anchor="middle" font-weight="700" font-size="14">The dot product: a similarity meter</text>
+  <!-- same direction -->
+  <g transform="translate(40,40)">
+    <line x1="60" y1="120" x2="60" y2="120" />
+    <line x1="20" y1="120" x2="120" y2="40" stroke="#0b5fff" stroke-width="3"/>
+    <line x1="20" y1="120" x2="115" y2="48" stroke="#1a9c52" stroke-width="3"/>
+    <text x="70" y="160" text-anchor="middle" fill="#5b6473">point the same way</text>
+    <text x="70" y="180" text-anchor="middle" font-weight="700" fill="#1a9c52">dot product = big +</text>
+    <text x="70" y="198" text-anchor="middle" fill="#5b6473" font-size="11.5">"very similar"</text>
+  </g>
+  <!-- right angle -->
+  <g transform="translate(260,40)">
+    <line x1="20" y1="120" x2="120" y2="120" stroke="#0b5fff" stroke-width="3"/>
+    <line x1="20" y1="120" x2="20" y2="30" stroke="#1a9c52" stroke-width="3"/>
+    <text x="70" y="160" text-anchor="middle" fill="#5b6473">at right angles</text>
+    <text x="70" y="180" text-anchor="middle" font-weight="700" fill="#6b7280">dot product ≈ 0</text>
+    <text x="70" y="198" text-anchor="middle" fill="#5b6473" font-size="11.5">"unrelated"</text>
+  </g>
+  <!-- opposite -->
+  <g transform="translate(480,40)">
+    <line x1="20" y1="60" x2="120" y2="120" stroke="#0b5fff" stroke-width="3"/>
+    <line x1="120" y1="120" x2="20" y2="60" stroke="#c8102e" stroke-width="3" opacity="0"/>
+    <line x1="70" y1="90" x2="160" y2="150" stroke="#c8102e" stroke-width="3"/>
+    <text x="80" y="175" text-anchor="middle" fill="#5b6473">point opposite</text>
+    <text x="80" y="195" text-anchor="middle" font-weight="700" fill="#c8102e">dot product = big −</text>
+  </g>
+</svg>
+<figcaption><b>Figure 1.</b> The dot product turns "how aligned are these two vectors?" into one number. Big positive = similar; near zero = unrelated; negative = opposite.</figcaption>
+</figure>
+
+<div class="box math">
+  <span class="tag">Under the hood (optional)</span>
+  <p>Dot product of <code class="inl">[1,2,3]</code> and <code class="inl">[4,5,6]</code> =
+  (1×4)+(2×5)+(3×6) = 4+10+18 = <strong>32</strong>. That's the entire operation. NumPy
+  does millions of these per second so you never have to.</p>
+</div>
+
+<!-- CH3 -->
+<h2 id="ch3">Chapter 3 · Tokenization — turning text into numbers</h2>
+<p class="stepnum">▶ Run along: <code class="inl">step1_tokenizer.py</code></p>
+<p class="dropcap">A computer cannot multiply the word "cat." It can only do math on
+numbers. So the first thing every LLM does is chop text into small pieces called
+<strong>tokens</strong> and give each one an ID number. This is tokenization, and it
+is the gateway between human language and machine math.</p>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Token"</span>
+  <p>A <strong>token</strong> is just a chunk of text the model treats as one unit. In our
+  tiny model, one token = one word. Real models use word <em>pieces</em> (so "unhappiness"
+  might become "un", "happ", "iness"), which lets them handle any word — even ones
+  they've never seen — and even typos. The method they use is called <strong>BPE</strong>
+  (Byte-Pair Encoding). Same idea, finer chopping.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 700 150" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="13">
+  <text x="30" y="40" font-style="italic" fill="#5b6473">text</text>
+  <rect x="80" y="22" width="220" height="30" rx="6" fill="#eef4ff" stroke="#0b5fff"/>
+  <text x="190" y="42" text-anchor="middle" font-weight="700">"the cat ran"</text>
+
+  <text x="30" y="90" font-style="italic" fill="#5b6473">tokens</text>
+  <g>
+    <rect x="80"  y="72" width="60" height="30" rx="6" fill="#fff7e6" stroke="#b8860b"/><text x="110" y="92" text-anchor="middle">the</text>
+    <rect x="150" y="72" width="60" height="30" rx="6" fill="#fff7e6" stroke="#b8860b"/><text x="180" y="92" text-anchor="middle">cat</text>
+    <rect x="220" y="72" width="60" height="30" rx="6" fill="#fff7e6" stroke="#b8860b"/><text x="250" y="92" text-anchor="middle">ran</text>
+  </g>
+
+  <text x="30" y="138" font-style="italic" fill="#5b6473">IDs</text>
+  <g>
+    <rect x="80"  y="120" width="60" height="26" rx="6" fill="#fdeef0" stroke="#c8102e"/><text x="110" y="138" text-anchor="middle" font-weight="700">6</text>
+    <rect x="150" y="120" width="60" height="26" rx="6" fill="#fdeef0" stroke="#c8102e"/><text x="180" y="138" text-anchor="middle" font-weight="700">0</text>
+    <rect x="220" y="120" width="60" height="26" rx="6" fill="#fdeef0" stroke="#c8102e"/><text x="250" y="138" text-anchor="middle" font-weight="700">4</text>
+  </g>
+  <text x="360" y="92" fill="#5b6473" font-size="12.5">The model now sees only <tspan font-weight="700" fill="#c8102e">[6, 0, 4]</tspan>.</text>
+  <text x="360" y="112" fill="#5b6473" font-size="12.5">It never sees the letters again — just numbers.</text>
+</svg>
+<figcaption><b>Figure 2.</b> Tokenization builds a vocabulary (every unique word → an ID), then encodes text as a list of IDs. <code>decode</code> reverses it.</figcaption>
+</figure>
+
+<p>The code builds a <code class="inl">word_to_id</code> dictionary and its reverse. When you
+run it you'll see the vocabulary and a round-trip:</p>
+
+<span class="filetag">terminal output · step1_tokenizer.py</span>
+<pre class="out">Vocabulary size:     8 unique words
+The vocabulary:      {'cat': 0, 'dog': 1, 'mat': 2, 'on': 3, 'ran': 4, 'sat': 5, 'the': 6, 'to': 7}
+Encode 'the cat ran' -> [6, 0, 4]
+Decode [6, 0, 4] -> the cat ran</pre>
+
+<div class="box key">
+  <span class="tag">Key idea</span>
+  <p>From here on, the model lives in a world of numbers. Tokenization is the door
+  it walks through to get there.</p>
+</div>
+
+<!-- CH4 -->
+<h2 id="ch4">Chapter 4 · Embeddings — giving numbers <em>meaning</em></h2>
+<p class="stepnum">▶ Run along: <code class="inl">step2_embeddings.py</code></p>
+<p class="dropcap">An ID number is a name tag, not a meaning. The fact that "cat" is 0
+and "dog" is 1 tells the model nothing about how alike they are. To capture meaning,
+we upgrade each word from a single number to a whole <em>vector</em> of numbers — its
+<strong>embedding</strong>. Each number in the vector is a dial measuring some quality of
+the word. Words used in similar ways end up with similar dial settings.</p>
+
+<div class="box analogy">
+  <span class="tag">Analogy · A map of meaning</span>
+  <p>Picture a giant map where every word is a pin. Pets cluster in one neighborhood,
+  vehicles in another, emotions in a third. "Cat" and "dog" are neighbors; "cat" and
+  "truck" are across town. An embedding is just each word's coordinates on that map.
+  The model <em>learns</em> the coordinates so that nearness means similarity.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 560 300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="13">
+  <rect x="50" y="20" width="470" height="250" fill="#fbfbfd" stroke="#e7e9ee"/>
+  <line x1="50" y1="270" x2="520" y2="270" stroke="#c9ccd4"/><line x1="50" y1="20" x2="50" y2="270" stroke="#c9ccd4"/>
+  <text x="285" y="292" text-anchor="middle" fill="#5b6473" font-size="11.5">"is it a machine?" →</text>
+  <text x="20" y="150" text-anchor="middle" fill="#5b6473" font-size="11.5" transform="rotate(-90 20 150)">"is it alive?" →</text>
+  <!-- pets cluster top-left -->
+  <circle cx="140" cy="90" r="6" fill="#c8102e"/><text x="152" y="94">cat</text>
+  <circle cx="165" cy="110" r="6" fill="#c8102e"/><text x="177" y="114">dog</text>
+  <circle cx="120" cy="130" r="6" fill="#c8102e"/><text x="132" y="134">rabbit</text>
+  <ellipse cx="145" cy="110" rx="62" ry="50" fill="none" stroke="#c8102e" stroke-dasharray="4 3" opacity=".6"/>
+  <text x="145" y="58" text-anchor="middle" fill="#c8102e" font-size="11.5" font-weight="700">pets</text>
+  <!-- vehicles bottom-right -->
+  <circle cx="420" cy="210" r="6" fill="#0b5fff"/><text x="432" y="214">car</text>
+  <circle cx="445" cy="230" r="6" fill="#0b5fff"/><text x="457" y="234">truck</text>
+  <circle cx="400" cy="235" r="6" fill="#0b5fff"/><text x="412" y="239">bus</text>
+  <ellipse cx="423" cy="225" rx="60" ry="42" fill="none" stroke="#0b5fff" stroke-dasharray="4 3" opacity=".6"/>
+  <text x="423" y="180" text-anchor="middle" fill="#0b5fff" font-size="11.5" font-weight="700">vehicles</text>
+</svg>
+<figcaption><b>Figure 3.</b> Embeddings place every word in a "meaning space." Similar words land near each other. (Real models use hundreds of dimensions, not two — we draw two so the eye can follow.)</figcaption>
+</figure>
+
+<p>How do we check if two words are similar? We measure the angle between their
+vectors using <strong>cosine similarity</strong> — a number from −1 to 1 built from the
+dot product of Chapter 2. The code sets up hand-made embeddings and measures them:</p>
+
+<span class="filetag">terminal output · step2_embeddings.py</span>
+<pre class="out">similarity(cat, dog) = 0.99  -> SIMILAR
+similarity(cat, car) = 0.30  -> different
+similarity(car, truck) = 0.99  -> SIMILAR</pre>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Embedding"</span>
+  <p>An <strong>embedding</strong> is the vector of numbers that represents a token's meaning.
+  The model keeps one big lookup table — the <strong>embedding table</strong> — with one row
+  per vocabulary word. "Looking up an embedding" just means grabbing that word's row.
+  These numbers start random and become meaningful through training.</p>
+</div>
+
+<hr>
+
+<!-- =================== PART II =================== -->
+<h2 class="part-head" id="part2">Part II · Predicting the Next Word</h2>
+
+<!-- CH5 -->
+<h2 id="ch5">Chapter 5 · Parameters, and how a model <em>learns</em></h2>
+<p class="stepnum">▶ Run along: <code class="inl">step3_bigram_train.py</code> — the most important file in the course</p>
+<p class="dropcap">This is the chapter where the magic stops being magic. So far nothing
+has learned anything. Now we build the simplest model that genuinely teaches itself:
+a <strong>bigram</strong> model that looks at one word and predicts the next. Watching it
+improve is the single best way to understand all of AI.</p>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Parameters"</span>
+  <p>The <strong>parameters</strong> (also called <em>weights</em>) are simply all the
+  adjustable numbers inside a model — the dials. Learning <em>is</em> the process of
+  turning those dials to better values. GPT-3 has 175 billion of them; our bigram has
+  a small grid; our tiny GPT (Chapter 11) has about six thousand. Same concept, wildly
+  different scale.</p>
+</div>
+
+<h3>The loop that built ChatGPT</h3>
+<p>Training is one loop, repeated. It is genuinely this simple:</p>
+
+<figure>
+<svg viewBox="0 0 560 250" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="13">
+  <defs><marker id="arr2" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c8102e"/></marker></defs>
+  <g>
+    <rect x="200" y="20"  width="160" height="44" rx="22" fill="#eef4ff" stroke="#0b5fff"/>
+    <text x="280" y="40" text-anchor="middle" font-weight="700">1 · GUESS</text>
+    <text x="280" y="56" text-anchor="middle" font-size="11" fill="#5b6473">predict the next word</text>
+
+    <rect x="380" y="100" width="160" height="44" rx="22" fill="#fff7e6" stroke="#b8860b"/>
+    <text x="460" y="120" text-anchor="middle" font-weight="700">2 · MEASURE</text>
+    <text x="460" y="136" text-anchor="middle" font-size="11" fill="#5b6473">how wrong? = "loss"</text>
+
+    <rect x="200" y="180" width="160" height="44" rx="22" fill="#edf9f0" stroke="#1a9c52"/>
+    <text x="280" y="200" text-anchor="middle" font-weight="700">3 · NUDGE</text>
+    <text x="280" y="216" text-anchor="middle" font-size="11" fill="#5b6473">adjust dials a little</text>
+
+    <rect x="20"  y="100" width="160" height="44" rx="22" fill="#fdeef0" stroke="#c8102e"/>
+    <text x="100" y="120" text-anchor="middle" font-weight="700">repeat ×1000s</text>
+    <text x="100" y="136" text-anchor="middle" font-size="11" fill="#5b6473">loss keeps dropping</text>
+  </g>
+  <g fill="none" stroke="#c8102e" stroke-width="1.8" marker-end="url(#arr2)">
+    <path d="M360 48 C420 60, 450 78, 458 98"/>
+    <path d="M455 144 C430 165, 380 178, 362 192"/>
+    <path d="M200 202 C140 188, 110 168, 102 146"/>
+    <path d="M100 98 C110 70, 150 50, 198 44"/>
+  </g>
+</svg>
+<figcaption><b>Figure 4.</b> The training loop. Every AI you've heard of was made by spinning this wheel — guess, measure the error, nudge the dials to reduce it — an astronomical number of times.</figcaption>
+</figure>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Loss" and "gradient"</span>
+  <p><strong>Loss</strong> is a single number measuring how wrong the model's guesses were —
+  high is bad, low is good. The goal of training is to make loss small. The
+  <strong>gradient</strong> is the answer to "which way should I turn each dial to lower the
+  loss?" — it points downhill. "Nudging" means taking a small step in that downhill
+  direction. Do it enough and you reach the bottom of the valley: a trained model.</p>
+</div>
+
+<h3>Watch it learn</h3>
+<p>Run the file. Before training, with random dials, it spits out nonsense. Then the
+loop runs and the <strong>loss falls</strong> — the unmistakable sign of learning:</p>
+
+<span class="filetag">terminal output · step3_bigram_train.py</span>
+<pre class="out">BEFORE training (random, nonsense):
+   the mat dog cat log to log on sat
+
+step   0   loss = 2.301
+step  50   loss = 0.996
+step 100   loss = 0.782
+step 200   loss = 0.678
+step 300   loss = 0.647
+
+AFTER training (notice it now follows the patterns it saw):
+  start 'the': the cat sat on the dog . the cat
+  start 'cat': cat ran to the cat sat on the dog
+  start 'dog': dog the cat sat on the dog ran to</pre>
+
+<p>Read that output again — it's a real machine-learning result on your own laptop.
+The loss dropped from 2.30 to 0.65, and the once-random model now produces text that
+obeys the grammar of its training data: "the cat sat on," "ran to the." <strong>Nobody
+programmed those rules.</strong> The model discovered them by turning dials to reduce loss.</p>
+
+<div class="box key">
+  <span class="tag">Key idea</span>
+  <p>Learning = guess, measure the error (loss), nudge the parameters downhill
+  (gradient), repeat. ChatGPT is this exact loop run on trillions of words with
+  billions of dials. You just watched the whole principle in twenty lines.</p>
+</div>
+
+<div class="box try">
+  <span class="tag">Try it yourself</span>
+  <p>Open <code class="inl">step3_bigram_train.py</code> and change <code class="inl">learning_rate = 1.0</code>
+  to <code class="inl">0.1</code>. Re-run. The loss drops more slowly — you made each nudge
+  smaller. Now try <code class="inl">5.0</code> and watch it become unstable. You've just
+  felt why choosing the learning rate is a real craft in AI.</p>
+</div>
+
+<!-- CH6 -->
+<h2 id="ch6">Chapter 6 · Logits and softmax — from scores to probabilities</h2>
+<p class="dropcap">Inside the bigram model you just ran are two ideas worth naming,
+because they appear in <em>every</em> LLM, including the biggest. When the model
+predicts, it first produces a raw <strong>score</strong> for every possible next word.
+Then it converts those scores into <strong>probabilities</strong> that add up to 100%.</p>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Logits" and "softmax"</span>
+  <p><strong>Logits</strong> are the raw, unpolished scores — one per vocabulary word — that
+  the model assigns to each candidate for "next word." They can be any size, positive
+  or negative. <strong>Softmax</strong> is the tidy-up function that squashes those scores
+  into clean probabilities between 0 and 1 that sum to exactly 1. Bigger logit →
+  bigger probability, but everything stays a valid percentage.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 660 200" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="12.5">
+  <text x="120" y="22" text-anchor="middle" font-weight="700">Logits (raw scores)</text>
+  <g>
+    <rect x="40" y="40" width="40" height="30" fill="#dfe6f5"/><text x="60" y="60" text-anchor="middle">2.1</text><text x="60" y="86" text-anchor="middle" fill="#5b6473">sat</text>
+    <rect x="100" y="40" width="40" height="30" fill="#dfe6f5"/><text x="120" y="60" text-anchor="middle">0.4</text><text x="120" y="86" text-anchor="middle" fill="#5b6473">ran</text>
+    <rect x="160" y="40" width="40" height="30" fill="#dfe6f5"/><text x="180" y="60" text-anchor="middle">-1.0</text><text x="180" y="86" text-anchor="middle" fill="#5b6473">the</text>
+  </g>
+  <text x="330" y="60" font-size="26" fill="#c8102e">→</text>
+  <text x="330" y="80" text-anchor="middle" font-size="11" fill="#5b6473">softmax</text>
+
+  <text x="540" y="22" text-anchor="middle" font-weight="700">Probabilities (sum = 1.0)</text>
+  <g>
+    <rect x="430" y="110" width="60" height="60" fill="#c8102e"/><text x="460" y="100" text-anchor="middle" font-weight="700">0.79</text><text x="460" y="186" text-anchor="middle" fill="#5b6473">sat</text>
+    <rect x="500" y="143" width="60" height="27" fill="#e8788a"/><text x="530" y="133" text-anchor="middle">0.15</text><text x="530" y="186" text-anchor="middle" fill="#5b6473">ran</text>
+    <rect x="570" y="159" width="60" height="11" fill="#f0b8c2"/><text x="600" y="149" text-anchor="middle">0.06</text><text x="600" y="186" text-anchor="middle" fill="#5b6473">the</text>
+  </g>
+</svg>
+<figcaption><b>Figure 5.</b> Softmax converts arbitrary scores (logits) into a clean probability distribution. The model then either picks the top word or samples from these odds.</figcaption>
+</figure>
+
+<p>Why probabilities instead of just picking the highest score? Because choice creates
+variety. If the model always picked the single top word it would be repetitive and
+robotic. By sampling from the probabilities — sometimes taking the second- or
+third-likeliest word — it writes with the natural variation we expect from language.
+That dial is called <strong>temperature</strong> (more on it in Chapter 11).</p>
+
+<hr>
+
+<!-- =================== PART III =================== -->
+<h2 class="part-head" id="part3">Part III · Attention — The Big Idea</h2>
+
+<!-- CH7 -->
+<h2 id="ch7">Chapter 7 · Why context changes everything</h2>
+<p class="dropcap">The bigram model has a fatal flaw: it sees only the single previous
+word. It has no memory, no context. Real language doesn't work that way. Consider:</p>
+
+<p style="text-align:center; font-size:19px; font-style:italic; color:#2b2f38;">
+"I grew up in France, so I speak fluent ______."</p>
+
+<p>To fill that blank with "French," the model must reach back <em>seven words</em> to
+"France." A bigram, staring only at "fluent," cannot. We need a way for each word to
+look at <em>all</em> the earlier words and pull in whatever is relevant. That mechanism
+is <strong>attention</strong> — the single invention that turned decent language models into
+astonishing ones. The 2017 paper that introduced it is literally titled
+<em>"Attention Is All You Need."</em></p>
+
+<div class="box key">
+  <span class="tag">Key idea</span>
+  <p>Attention lets every word gather information from the other words in the sentence,
+  weighing them by relevance. It is how a model builds context — the reason it can
+  resolve "it," track a topic across a paragraph, or remember "France" seven words later.</p>
+</div>
+
+<!-- CH8 -->
+<h2 id="ch8">Chapter 8 · Query, Key, Value — attention from scratch</h2>
+<p class="stepnum">▶ Run along: <code class="inl">step4_attention.py</code></p>
+<p class="dropcap">Attention sounds mystical until you see the mechanism, which is
+borrowed straight from how you search a library. Every word produces three things:
+a <strong>Query</strong> (what am I looking for?), a <strong>Key</strong> (what am I about?), and
+a <strong>Value</strong> (what do I actually contribute?). Words match queries to keys to
+decide who to listen to, then collect the matching values.</p>
+
+<div class="box analogy">
+  <span class="tag">Analogy · Searching a library</span>
+  <p>You walk in with a <strong>Query</strong>: "books about space travel." Every book has a
+  <strong>Key</strong> on its spine describing what it's about. You compare your query to all
+  the keys, and the closest matches get your attention. From those books you take the
+  <strong>Value</strong> — the actual content. Attention does exactly this, for every word at
+  once: each word queries all the others, and pulls content from the ones that match.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="12.5">
+  <text x="340" y="20" text-anchor="middle" font-weight="700" font-size="14">How one word ("speak") gathers context</text>
+  <!-- query word -->
+  <rect x="40" y="130" width="110" height="46" rx="9" fill="#eef4ff" stroke="#0b5fff"/>
+  <text x="95" y="150" text-anchor="middle" font-weight="700">"speak"</text>
+  <text x="95" y="167" text-anchor="middle" font-size="10.5" fill="#5b6473">sends a Query</text>
+  <!-- other words with keys -->
+  <g>
+    <rect x="380" y="40"  width="120" height="40" rx="8" fill="#fff7e6" stroke="#b8860b"/><text x="440" y="64" text-anchor="middle">"France" (Key)</text>
+    <rect x="380" y="95"  width="120" height="40" rx="8" fill="#fff7e6" stroke="#b8860b"/><text x="440" y="119" text-anchor="middle">"grew" (Key)</text>
+    <rect x="380" y="150" width="120" height="40" rx="8" fill="#fff7e6" stroke="#b8860b"/><text x="440" y="174" text-anchor="middle">"I" (Key)</text>
+    <rect x="380" y="205" width="120" height="40" rx="8" fill="#fff7e6" stroke="#b8860b"/><text x="440" y="229" text-anchor="middle">"fluent" (Key)</text>
+  </g>
+  <!-- match lines, thickness = attention -->
+  <g stroke="#c8102e" fill="none">
+    <line x1="150" y1="150" x2="380" y2="60"  stroke-width="6"/>
+    <line x1="150" y1="150" x2="380" y2="115" stroke-width="1.4"/>
+    <line x1="150" y1="150" x2="380" y2="170" stroke-width="1"/>
+    <line x1="150" y1="150" x2="380" y2="225" stroke-width="2.6"/>
+  </g>
+  <text x="250" y="92" fill="#c8102e" font-size="11" font-weight="700" transform="rotate(-20 250 92)">strong match!</text>
+  <!-- result -->
+  <rect x="540" y="120" width="120" height="64" rx="9" fill="#edf9f0" stroke="#1a9c52"/>
+  <text x="600" y="145" text-anchor="middle" font-weight="700">new "speak"</text>
+  <text x="600" y="162" text-anchor="middle" font-size="10.5" fill="#157a40">now knows about</text>
+  <text x="600" y="176" text-anchor="middle" font-size="10.5" fill="#157a40">France → French</text>
+  <line x1="500" y1="60" x2="545" y2="125" stroke="#1a9c52" stroke-width="1.4" stroke-dasharray="3 3"/>
+  <text x="335" y="285" text-anchor="middle" fill="#5b6473" font-size="11.5">Thicker line = more attention. "speak" pulls most of its context from "France."</text>
+</svg>
+<figcaption><b>Figure 6.</b> Self-attention in action. Each word's Query is compared against every Key (the dot product of Chapter 2!). Strong matches get high weight; the word then blends in those Values.</figcaption>
+</figure>
+
+<h3>The causal mask: no peeking at the future</h3>
+<p>One crucial rule: when generating text left to right, a word may only attend to
+itself and words <em>before</em> it — never the future, which hasn't been written yet.
+We enforce this with a <strong>causal mask</strong> that blanks out future positions. Run
+the file and you can see it directly in the attention weights:</p>
+
+<span class="filetag">terminal output · step4_attention.py</span>
+<pre class="out">            the    cat    sat     on    mat
+      the    1.00   0.00   0.00   0.00   0.00
+      cat    0.97   0.03   0.00   0.00   0.00
+      sat    0.11   0.00   0.89   0.00   0.00
+       on    0.21   0.08   0.55   0.16   0.00
+      mat    0.11   0.65   0.13   0.06   0.06</pre>
+
+<p>Read it as a grid: each <em>row</em> is a word, and the numbers show how much of its
+attention went to each word in the sentence. Notice two things. First, every row sums
+to 1.0 — attention is a weighted average (softmax again!). Second, the entire
+upper-right triangle is <strong>0.00</strong>: that's the causal mask in action — "the" can't
+look at "cat," because when the model is at "the," "cat" doesn't exist yet.</p>
+
+<div class="box key">
+  <span class="tag">Key idea</span>
+  <p>Attention = a smart, learned weighted average. Each word rebuilds itself by mixing
+  in the words it finds relevant. Query·Key decides the weights; Value supplies the
+  content; the causal mask keeps it honest by hiding the future.</p>
+</div>
+
+<!-- CH9 -->
+<h2 id="ch9">Chapter 9 · Many viewpoints and a sense of order</h2>
+<p class="stepnum">▶ Run along: <code class="inl">step5_multihead_positional.py</code></p>
+<p class="dropcap">A single attention head learns to track one kind of relationship —
+say, matching a verb to its subject. But language has many relationships happening at
+once: grammar, tense, tone, who-did-what-to-whom. So we run several heads in parallel,
+each free to specialize. This is <strong>multi-head attention</strong>.</p>
+
+<div class="box analogy">
+  <span class="tag">Analogy · A panel of expert readers</span>
+  <p>Hand the same sentence to a grammar teacher, a fact-checker, and a poet. Each reads
+  it through their own lens and notices different things. Then you combine their notes
+  into one richer understanding. Each "head" is one expert; multi-head attention is the
+  panel reading simultaneously.</p>
+</div>
+
+<h3>Positional encoding: teaching the model word order</h3>
+<p>Attention has a quirky blind spot: on its own, it treats a sentence as an unordered
+bag of words. It would see no difference between "dog bites man" and "man bites dog" —
+obviously disastrous. The fix is to add a small <strong>positional encoding</strong> to each
+word: a unique fingerprint that says "I am word #0," "I am word #1," and so on, built
+from sine and cosine waves of different frequencies.</p>
+
+<figure>
+<svg viewBox="0 0 660 200" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="12">
+  <text x="330" y="18" text-anchor="middle" font-weight="700" font-size="13.5">Position becomes a smooth wave fingerprint</text>
+  <line x1="40" y1="110" x2="640" y2="110" stroke="#d4d7df"/>
+  <!-- sine waves -->
+  <path d="M40 110 Q 90 50 140 110 T 240 110 T 340 110 T 440 110 T 540 110 T 640 110" fill="none" stroke="#0b5fff" stroke-width="2"/>
+  <path d="M40 110 Q 65 70 90 110 T 140 110 T 190 110 T 240 110 T 290 110 T 340 110 T 390 110 T 440 110 T 490 110 T 540 110 T 590 110 T 640 110" fill="none" stroke="#c8102e" stroke-width="1.6" opacity=".8"/>
+  <g fill="#5b6473" font-size="11">
+    <text x="60" y="150">pos 0</text><text x="160" y="150">pos 1</text><text x="260" y="150">pos 2</text><text x="360" y="150">pos 3</text><text x="460" y="150">pos 4</text>
+  </g>
+  <line x1="60" y1="60" x2="60" y2="160" stroke="#9aa0ad" stroke-dasharray="3 3"/>
+  <line x1="160" y1="60" x2="160" y2="160" stroke="#9aa0ad" stroke-dasharray="3 3"/>
+  <text x="330" y="185" text-anchor="middle" fill="#5b6473" font-size="11">Each position reads off a unique combination of wave heights — its "where am I" signal — which we add to the word.</text>
+</svg>
+<figcaption><b>Figure 7.</b> Positional encoding gives every slot in the sentence a distinct fingerprint. Adding it to each word vector lets attention finally distinguish order.</figcaption>
+</figure>
+
+<span class="filetag">terminal output · step5_multihead_positional.py</span>
+<pre class="out">POSITIONAL ENCODING (each position gets a unique fingerprint):
+   position 0 ('the') -> [0. 1. 0. 1.]
+   position 1 ('cat') -> [0.84 0.54 0.01 1.  ]
+   position 2 ('sat') -> [ 0.91 -0.42  0.02  1.  ]
+
+Ran 2 attention heads in parallel.
+After gluing them together: (5, 8)  <- (words, heads*head_dim)</pre>
+
+<div class="box key">
+  <span class="tag">Key idea</span>
+  <p>Multi-head attention = several specialists reading at once, then pooling notes.
+  Positional encoding = a position fingerprint added to each word so the model knows
+  the order. Together they give attention both depth and a sense of sequence.</p>
+</div>
+
+<hr>
+
+<!-- =================== PART IV =================== -->
+<h2 class="part-head" id="part4">Part IV · The Transformer</h2>
+
+<!-- CH10 -->
+<h2 id="ch10">Chapter 10 · The transformer block — the Lego brick</h2>
+<p class="stepnum">▶ Run along: <code class="inl">step6_transformer_block.py</code></p>
+<p class="dropcap">Everything now snaps together into the single repeatable unit that
+every LLM is built from: the <strong>transformer block</strong>. Stack a few and you have a
+real model. Each block does two jobs in sequence — gather context, then think — wrapped
+in two safety features that keep deep stacks trainable.</p>
+
+<table>
+<tr><th>Part of the block</th><th>What it does</th><th>Plain-English job</th></tr>
+<tr><td><b>Attention</b></td><td>mixes in context from other words</td><td>"look around and gather clues"</td></tr>
+<tr><td><b>Feed-forward network</b></td><td>a small 2-layer network on each word</td><td>"think privately about what I gathered"</td></tr>
+<tr><td><b>Residual connection (+)</b></td><td>adds the input back to the output</td><td>"keep a shortcut so nothing gets lost"</td></tr>
+<tr><td><b>Layer normalization</b></td><td>rescales the numbers to a tame range</td><td>"keep the math from blowing up"</td></tr>
+</table>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Feed-forward," "residual," "layer norm," "activation"</span>
+  <p>The <strong>feed-forward network</strong> is a tiny standard neural net applied to each
+  word on its own — this is where much of the model's stored "knowledge" lives. A
+  <strong>residual connection</strong> is just a shortcut: <code class="inl">output = input + (what this layer computed)</code>,
+  so the original signal always survives, even in a 100-layer model. <strong>Layer
+  normalization</strong> rescales each vector to a sane range so the numbers don't explode or
+  vanish. An <strong>activation function</strong> (we use one called GELU) adds a gentle curve
+  so the network can learn complex, non-straight-line patterns.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 420 360" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="12.5">
+  <defs><marker id="a3" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5b6473"/></marker></defs>
+  <rect x="60" y="20" width="300" height="320" rx="14" fill="#fbfbfd" stroke="#c8102e" stroke-dasharray="6 4"/>
+  <text x="210" y="44" text-anchor="middle" font-weight="800" fill="#c8102e">ONE TRANSFORMER BLOCK</text>
+
+  <rect x="150" y="58" width="120" height="28" rx="6" fill="#eef4ff" stroke="#0b5fff"/><text x="210" y="77" text-anchor="middle">input words</text>
+
+  <rect x="120" y="110" width="180" height="30" rx="6" fill="#f4f4f6" stroke="#6b7280"/><text x="210" y="130" text-anchor="middle">Layer Norm</text>
+  <rect x="120" y="150" width="180" height="34" rx="6" fill="#fff7e6" stroke="#b8860b"/><text x="210" y="172" text-anchor="middle" font-weight="700">Multi-Head Attention</text>
+  <circle cx="330" cy="167" r="13" fill="#fdeef0" stroke="#c8102e"/><text x="330" y="172" text-anchor="middle" font-weight="700">+</text>
+
+  <rect x="120" y="208" width="180" height="30" rx="6" fill="#f4f4f6" stroke="#6b7280"/><text x="210" y="228" text-anchor="middle">Layer Norm</text>
+  <rect x="120" y="248" width="180" height="34" rx="6" fill="#edf9f0" stroke="#1a9c52"/><text x="210" y="270" text-anchor="middle" font-weight="700">Feed-Forward Network</text>
+  <circle cx="330" cy="265" r="13" fill="#fdeef0" stroke="#c8102e"/><text x="330" y="270" text-anchor="middle" font-weight="700">+</text>
+
+  <rect x="150" y="305" width="120" height="28" rx="6" fill="#eef4ff" stroke="#0b5fff"/><text x="210" y="324" text-anchor="middle">output words</text>
+
+  <g stroke="#5b6473" stroke-width="1.5" marker-end="url(#a3)" fill="none">
+    <line x1="210" y1="86" x2="210" y2="108"/>
+    <line x1="210" y1="184" x2="210" y2="206"/>
+    <line x1="210" y1="282" x2="210" y2="303"/>
+  </g>
+  <!-- residual shortcuts -->
+  <path d="M210 92 C 350 92, 350 92, 330 154" fill="none" stroke="#c8102e" stroke-width="1.4" marker-end="url(#a3)"/>
+  <path d="M210 190 C 360 190, 360 190, 330 252" fill="none" stroke="#c8102e" stroke-width="1.4" marker-end="url(#a3)"/>
+  <text x="372" y="167" fill="#c8102e" font-size="10" transform="rotate(90 372 167)">shortcut</text>
+</svg>
+<figcaption><b>Figure 8.</b> The GPT-style transformer block: normalize → attention → add shortcut, then normalize → feed-forward → add shortcut. Input and output have the same shape, so blocks stack freely.</figcaption>
+</figure>
+
+<p>The decisive detail: the block's output has the <em>same shape</em> as its input. That's
+what lets us stack them — the output of block 1 becomes the input of block 2, and so on.</p>
+
+<span class="filetag">terminal output · step6_transformer_block.py</span>
+<pre class="out">Input  shape: (5, 8)  (5 words, each an 8-number vector)
+Output shape: (5, 8)  (same shape -> blocks can be stacked!)</pre>
+
+<!-- CH11 -->
+<h2 id="ch11">Chapter 11 · The whole tiny GPT, end to end</h2>
+<p class="stepnum">▶ Run along: <code class="inl">step7_tiny_gpt.py</code> — the finale</p>
+<p class="dropcap">This is the summit. We assemble every piece — tokenizer, embeddings,
+positional encoding, a stack of transformer blocks, and a final projection back to
+word scores — into one complete miniature GPT. Its architecture is the same as GPT-2,
+GPT-3, and ChatGPT. The only differences are size and training.</p>
+
+<figure>
+<svg viewBox="0 0 250 470" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif" font-size="12">
+  <defs><marker id="a4" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5b6473"/></marker></defs>
+  <g text-anchor="middle">
+  <rect x="55" y="14"  width="140" height="30" rx="7" fill="#eef4ff" stroke="#0b5fff"/><text x="125" y="33">token IDs</text>
+  <rect x="55" y="64"  width="140" height="34" rx="7" fill="#fdeef0" stroke="#c8102e"/><text x="125" y="80">Embedding table</text><text x="125" y="93" font-size="10" fill="#5b6473">id → meaning vector</text>
+  <rect x="55" y="116" width="140" height="34" rx="7" fill="#fff7e6" stroke="#b8860b"/><text x="125" y="132">+ Positional</text><text x="125" y="145" font-size="10" fill="#5b6473">add word order</text>
+
+  <rect x="40" y="168" width="170" height="44" rx="9" fill="#fbfbfd" stroke="#c8102e" stroke-dasharray="5 3"/><text x="125" y="188" font-weight="700">Transformer block 1</text><text x="125" y="203" font-size="10" fill="#5b6473">attention + feed-forward</text>
+  <rect x="40" y="222" width="170" height="44" rx="9" fill="#fbfbfd" stroke="#c8102e" stroke-dasharray="5 3"/><text x="125" y="242" font-weight="700">Transformer block 2</text><text x="125" y="257" font-size="10" fill="#5b6473">…stack as many as you like</text>
+
+  <rect x="55" y="286" width="140" height="30" rx="7" fill="#f4f4f6" stroke="#6b7280"/><text x="125" y="305">Final Layer Norm</text>
+  <rect x="55" y="334" width="140" height="34" rx="7" fill="#fdeef0" stroke="#c8102e"/><text x="125" y="350">Unembedding</text><text x="125" y="363" font-size="10" fill="#5b6473">vector → score per word</text>
+  <rect x="55" y="386" width="140" height="30" rx="7" fill="#edf9f0" stroke="#1a9c52"/><text x="125" y="405">Softmax</text>
+  <rect x="55" y="432" width="140" height="30" rx="7" fill="#eef4ff" stroke="#0b5fff"/><text x="125" y="451" font-weight="700">next word</text>
+  </g>
+  <g stroke="#5b6473" stroke-width="1.4" marker-end="url(#a4)" fill="none">
+    <line x1="125" y1="44" x2="125" y2="62"/><line x1="125" y1="98" x2="125" y2="114"/>
+    <line x1="125" y1="150" x2="125" y2="166"/><line x1="125" y1="212" x2="125" y2="220"/>
+    <line x1="125" y1="266" x2="125" y2="284"/><line x1="125" y1="316" x2="125" y2="332"/>
+    <line x1="125" y1="368" x2="125" y2="384"/><line x1="125" y1="416" x2="125" y2="430"/>
+  </g>
+</svg>
+<figcaption><b>Figure 9.</b> The full tiny GPT. A token's journey from ID to next-word prediction. This is the real GPT architecture — ours just has 2 blocks and a 10-word vocabulary instead of 96 blocks and 50,000 tokens.</figcaption>
+</figure>
+
+<p>Run it and the model reports its own anatomy, then predicts the next word after
+"the cat":</p>
+
+<span class="filetag">terminal output · step7_tiny_gpt.py</span>
+<pre class="out">Model built. It contains these parts:
+   vocabulary words : 10
+   transformer blocks: 2
+   total numbers (parameters) it could learn: 6,112
+   (GPT-3 has 175,000,000,000 of these. Same idea, more zeros.)
+
+Given the prompt 'the cat', the model's next-word probabilities:
+    mat  0.18 #######
+    ran  0.14 #####
+      .  0.12 ####
+     to  0.11 ####</pre>
+
+<div class="box intuition">
+  <span class="tag">Why is the output gibberish?</span>
+  <p>Because we never trained this particular model — its 6,112 dials are still random.
+  It runs the full machinery <em>perfectly</em>, but with random dials it produces random
+  text. That's the point of the experiment: <strong>architecture without training is an
+  empty engine.</strong> In Chapter 5 you saw the training loop that fills it — and in the
+  <em>very next chapter</em> we plug this exact architecture into that loop and watch it
+  learn to write proper sentences. Scale that same idea up and feed it lots of text, and
+  fluent language emerges. That is, genuinely, how ChatGPT was made.</p>
+</div>
+
+<h3>Generation = the red loop, closed</h3>
+<p>To write more than one word, the model uses <strong>autoregression</strong>: predict the next
+word, append it to the input, and run again — exactly the red feedback arrow from
+Figure 0. The <strong>temperature</strong> dial controls how adventurous the sampling is: low
+temperature → safe and repetitive; high temperature → creative and risky.</p>
+
+<div class="box try">
+  <span class="tag">Try it yourself</span>
+  <p>In <code class="inl">step7_tiny_gpt.py</code>, find <code class="inl">model.generate(prompt_ids, n_new=10)</code>
+  and add <code class="inl">temperature=0.5</code>, then try <code class="inl">temperature=1.5</code>.
+  Watch how lower values make the output more repetitive and higher values make it
+  wilder. You're feeling the exact knob that sits behind "creativity" settings in real
+  chatbots.</p>
+</div>
+
+<hr>
+
+<!-- CH12 -->
+<h2 id="ch12">Chapter 12 · Teaching the full model to learn</h2>
+<p class="stepnum">▶ Run along: <code class="inl">step8_train_tiny_gpt.py</code> — where it all comes alive</p>
+<p class="dropcap">In Chapter 11 the full transformer ran perfectly but produced
+gibberish, because its dials were random. Now we close the loop: we take that
+<em>exact</em> model and train it with the guess → measure → nudge cycle from Chapter 5.
+The only new ingredient is the machinery for computing the right nudge for thousands
+of parameters at once — and that machinery has a famous name: <strong>backpropagation</strong>.</p>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Backpropagation"</span>
+  <p><strong>Backpropagation</strong> (or "backprop") is how we find the gradient — the correct
+  nudge — for every parameter in a deep model. The idea: run the model forward to get the
+  loss, then walk <em>backwards</em> through each layer, using the chain rule from calculus to
+  pass the blame for the error from the output all the way back to every dial. It's
+  bookkeeping, not magic — and it's the single algorithm that makes all deep learning
+  possible. In <code class="inl">step8</code> we write it by hand so you can see there's nothing
+  hidden; libraries like PyTorch just automate this exact process.</p>
+</div>
+
+<div class="box jargon">
+  <span class="tag">Jargon decoded · "Adam" (the optimizer)</span>
+  <p>Plain "nudge by the gradient" works but is slow and twitchy. <strong>Adam</strong> is a
+  smarter nudging rule: it remembers recent gradients and gives each parameter its own
+  adaptive step size — big steps where the ground is flat, careful steps where it's steep.
+  It's what virtually every real model is trained with. <code class="inl">step8</code> includes a
+  ~10-line Adam so training is fast and stable.</p>
+</div>
+
+<h3>First, prove the gradients are correct</h3>
+<p>Hand-written backprop is easy to get subtly wrong, so before training we run a
+<strong>gradient check</strong>: we wiggle each parameter a tiny amount, measure how the loss
+actually changes (brute force), and compare that to what our backprop predicted. If they
+match, the math is right. They do — to seven decimal places:</p>
+
+<span class="filetag">terminal output · step8_train_tiny_gpt.py</span>
+<pre class="out">Vocabulary: 10 words | context: 8 | blocks: 2 | parameters: 15,168
+
+Gradient check: worst relative error = 2.86e-07  OK (hand-written backprop matches brute force).</pre>
+
+<div class="box intuition">
+  <span class="tag">Why the gradient check matters</span>
+  <p>That tiny number (0.0000003) is your proof that the calculus is correct. It's the same
+  sanity check professional ML engineers run when building a new model from scratch. With
+  it passing, we can trust the training that follows.</p>
+</div>
+
+<h3>Now watch the full transformer learn</h3>
+<p>We train on the same little corpus from Chapter 5, but now the model can use up to
+eight words of context and real attention. The loss plummets from 2.5 to under 0.2, and
+the once-gibberish model starts producing clean, grammatical sentences:</p>
+
+<span class="filetag">terminal output · step8_train_tiny_gpt.py</span>
+<pre class="out">BEFORE training:
+   the sat dog log the the log the mat log sat
+
+step    0   loss = 2.521
+step  250   loss = 0.196
+step  500   loss = 0.204
+step 1000   loss = 0.205
+step 2000   loss = 0.181
+
+AFTER training (now it follows the grammar it saw):
+  start 'the': the mat . the dog sat on the log . the
+  start 'cat': cat sat on the mat . the dog sat on the
+  start 'dog': dog sat on the log . the cat ran to the</pre>
+
+<p>Look closely at that output — it's a genuine, end-to-end win. Starting from "dog," the
+model generates <em>"dog sat on the log . the cat ran to the"</em>: correct grammar, correct
+sentence boundaries, and coherent flow across many words. Compare it to the bigram in
+Chapter 5: because this model has <strong>attention</strong>, it tracks context across the whole
+window instead of just the last word — so its sentences hold together far better.</p>
+
+<div class="box key">
+  <span class="tag">Key idea</span>
+  <p>This is the whole course in one file: the complete transformer architecture
+  (Chapters 1–11) plus the learning loop (Chapter 5), joined by backpropagation. You have
+  now built — and <em>trained</em> — a real, miniature GPT entirely from scratch, with the math
+  verified. Everything beyond this point is scale.</p>
+</div>
+
+<div class="box try">
+  <span class="tag">Try it yourself</span>
+  <p>In <code class="inl">step8_train_tiny_gpt.py</code>, try giving the model more to learn from:
+  add new sentences to the <code class="inl">base</code> corpus (e.g. <code class="inl">"the cat saw the dog . "</code>),
+  re-run, and watch it pick up the new patterns. Or increase <code class="inl">n_blocks</code> to 3 and
+  see how a deeper model behaves. You're now experimenting like a real ML researcher.</p>
+</div>
+
+<hr>
+
+<!-- =================== PART V =================== -->
+<h2 class="part-head" id="part5">Part V · What Comes Next</h2>
+
+<h2 id="ch13">Chapter 13 · From tiny to titanic — training, scaled up</h2>
+<p class="dropcap">You have now built every structural piece of a modern LLM and watched
+a small one genuinely learn. The leap from your tiny GPT to ChatGPT is not a leap of
+new ideas — it is a leap of <em>scale</em> applied to the very same training loop from
+Chapter 5. Here is what changes, and what doesn't.</p>
+
+<table>
+<tr><th>Ingredient</th><th>Your tiny GPT</th><th>A frontier model (e.g. GPT-class)</th></tr>
+<tr><td>Vocabulary</td><td>~10 words</td><td>~100,000 tokens</td></tr>
+<tr><td>Parameters (dials)</td><td>~6 thousand</td><td>hundreds of billions</td></tr>
+<tr><td>Transformer blocks</td><td>2</td><td>dozens to 100+</td></tr>
+<tr><td>Training text</td><td>4 sentences</td><td>trillions of words</td></tr>
+<tr><td>Training loop</td><td colspan="2" style="text-align:center;"><b>identical: guess → measure loss → nudge with the gradient → repeat</b></td></tr>
+</table>
+
+<p>Real training adds three refinements on top of the loop you already understand, each
+worth a sentence:</p>
+<ul>
+  <li><strong>Pretraining</strong> — the base loop, run on the open internet, to learn language and facts.</li>
+  <li><strong>Fine-tuning &amp; instruction tuning</strong> — extra training on examples of helpful answers, so the model becomes a useful assistant rather than a raw text-continuer.</li>
+  <li><strong>RLHF (learning from human feedback)</strong> — humans rank responses, and the model is nudged toward the ones people prefer. This is what makes a chatbot feel polite, safe, and aligned.</li>
+</ul>
+
+<div class="box key">
+  <span class="tag">The takeaway</span>
+  <p>You did not learn a simplified cartoon of LLMs. You built the real thing in
+  miniature. Every concept here — tokens, embeddings, the training loop, attention,
+  transformer blocks, autoregressive generation — is exactly what runs inside ChatGPT.
+  The frontier is the same machine you just built, scaled up and trained on the world.</p>
+</div>
+
+<h3>Where to go from here</h3>
+<ul>
+  <li><b>Feed it more language.</b> In <code class="inl">step8_train_tiny_gpt.py</code>, expand the training corpus with new sentences and watch the trained model absorb the new patterns.</li>
+  <li><b>Switch to character-level tokens</b> and train on a paragraph of real text to generate brand-new word-like strings.</li>
+  <li><b>Make it bigger.</b> Increase the number of blocks, the vector size, and the context length, and feel how depth and width change what the model can learn.</li>
+  <li><b>Study Andrej Karpathy's nanoGPT</b> (linked in Sources) — a ~300-line trainable GPT in PyTorch that is the natural next step up from this course, using a GPU and automatic backprop instead of our hand-written version.</li>
+</ul>
+
+<!-- Authoritative external figure -->
+<figure>
+  <img src="https://commons.wikimedia.org/wiki/Special:FilePath/The-Transformer-model-architecture.png"
+       alt="The full Transformer model architecture from the 2017 paper Attention Is All You Need, showing stacked encoder and decoder blocks with multi-head attention, feed-forward layers, normalization, and positional encoding."
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+  <div class="imgfallback">[The canonical Transformer architecture diagram from "Attention Is All You Need" (Vaswani et al., 2017). View it at the Wikimedia link in Sources.]</div>
+  <figcaption><b>Figure 10.</b> The original Transformer architecture from <i>"Attention Is All You Need"</i> (Vaswani et al., 2017). You can now read this once-intimidating diagram: the orange blocks are the multi-head attention you built in Chapter 8, the blue blocks the feed-forward networks of Chapter 10, with the layer-norm and residual "Add &amp; Norm" steps wrapping each one. <span style="font-size:11px;">Image: Wikimedia Commons, CC BY.</span></figcaption>
+</figure>
+
+<hr>
+
+<!-- =================== GLOSSARY =================== -->
+<h2 id="glossary">Glossary — every term, in one line</h2>
+<table>
+<tr><th>Term</th><th>Plain-English meaning</th></tr>
+<tr><td><b>Token</b></td><td>A chunk of text (here, one word) the model treats as a single unit.</td></tr>
+<tr><td><b>Tokenization</b></td><td>Chopping text into tokens and turning each into an ID number.</td></tr>
+<tr><td><b>Vocabulary</b></td><td>The full set of tokens a model knows.</td></tr>
+<tr><td><b>BPE</b></td><td>Byte-Pair Encoding — the smart sub-word tokenizer real models use.</td></tr>
+<tr><td><b>Vector</b></td><td>A list of numbers; here, a word's "dials of meaning."</td></tr>
+<tr><td><b>Matrix</b></td><td>A grid of numbers — several vectors stacked.</td></tr>
+<tr><td><b>Dot product</b></td><td>Multiply two vectors element-wise and sum — a similarity meter.</td></tr>
+<tr><td><b>Embedding</b></td><td>The vector that represents a token's meaning.</td></tr>
+<tr><td><b>Parameters / weights</b></td><td>All the adjustable numbers (dials) inside a model.</td></tr>
+<tr><td><b>Logits</b></td><td>Raw, un-normalized scores — one per possible next word.</td></tr>
+<tr><td><b>Softmax</b></td><td>Turns logits into probabilities that sum to 1.</td></tr>
+<tr><td><b>Loss</b></td><td>A single number measuring how wrong the model is (lower = better).</td></tr>
+<tr><td><b>Gradient</b></td><td>The "downhill" direction that tells each dial which way to turn.</td></tr>
+<tr><td><b>Backpropagation</b></td><td>The algorithm that computes the gradient for every parameter by working backwards from the loss.</td></tr>
+<tr><td><b>Optimizer / Adam</b></td><td>The rule for applying the nudge; Adam adapts the step size per parameter for fast, stable training.</td></tr>
+<tr><td><b>Gradient check</b></td><td>A sanity test comparing hand-written gradients to brute-force estimates to prove the math is right.</td></tr>
+<tr><td><b>Attention</b></td><td>Mechanism letting each word gather info from relevant other words.</td></tr>
+<tr><td><b>Query / Key / Value</b></td><td>What a word seeks / what it advertises / what it contributes.</td></tr>
+<tr><td><b>Causal mask</b></td><td>Rule that stops a word from attending to future words.</td></tr>
+<tr><td><b>Multi-head attention</b></td><td>Several attention "experts" running in parallel.</td></tr>
+<tr><td><b>Positional encoding</b></td><td>A fingerprint added to each word so the model knows order.</td></tr>
+<tr><td><b>Feed-forward network</b></td><td>A small per-word neural net; stores much of the model's knowledge.</td></tr>
+<tr><td><b>Residual connection</b></td><td>A shortcut that adds a layer's input back to its output.</td></tr>
+<tr><td><b>Layer normalization</b></td><td>Rescaling numbers to a tame range for stable training.</td></tr>
+<tr><td><b>Activation function</b></td><td>A gentle curve (e.g. GELU) that lets networks learn complex patterns.</td></tr>
+<tr><td><b>Transformer block</b></td><td>The repeatable unit: attention + feed-forward, with norm &amp; shortcuts.</td></tr>
+<tr><td><b>Autoregression</b></td><td>Generating text by predicting one word, appending it, and repeating.</td></tr>
+<tr><td><b>Temperature</b></td><td>A dial for how random/creative the next-word sampling is.</td></tr>
+</table>
+
+<!-- =================== SOURCES =================== -->
+<h2 id="sources">Sources &amp; further reading</h2>
+<ul>
+  <li><a href="https://algo.monster/courses/llm/llm_course_introduction">Build a (Tiny) LLM from Scratch — algo.monster</a> — the curriculum this course is modeled on.</li>
+  <li><a href="https://github.com/karpathy/nanoGPT">Andrej Karpathy — nanoGPT</a> — a ~300-line trainable GPT; the natural next step.</li>
+  <li><a href="https://github.com/karpathy/build-nanogpt">Andrej Karpathy — build-nanogpt</a> — step-by-step commits and a video lecture reproducing GPT-2.</li>
+  <li><a href="https://arxiv.org/abs/1706.03762">Vaswani et al. (2017) — "Attention Is All You Need"</a> — the paper that introduced the Transformer.</li>
+  <li><a href="https://d2l.ai/chapter_attention-mechanisms-and-transformers/queries-keys-values.html">Dive into Deep Learning — Queries, Keys, and Values</a> — a deeper, free treatment of attention.</li>
+  <li>Figure 10 image: <a href="https://commons.wikimedia.org/wiki/Special:FilePath/The-Transformer-model-architecture.png">Transformer architecture, Wikimedia Commons</a> (CC BY).</li>
+</ul>
+
+<footer>
+  <p><b>Build a Tiny LLM From Scratch</b> · A hands-on learning companion. Read each chapter,
+  then run its file in <code class="inl">code/</code>. Everything in this book runs on a laptop with only NumPy.</p>
+  <p>Inspired by the algo.monster "Build a (Tiny) LLM from Scratch" curriculum and Andrej
+  Karpathy's nanoGPT teaching approach. Diagrams hand-drawn for this book; Figure 10 from Wikimedia Commons.</p>
+</footer>
+
+</div><!-- /content -->
+</main>
+</div><!-- /wrap -->
+</body>
+</html>
